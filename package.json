@@ -1,0 +1,45 @@
+{
+  "name": "quantray",
+  "version": "0.1.0",
+  "description": "X-ray a GGUF model's header before you download it: chat template, metadata and hidden trailing bytes, read with HTTP Range requests.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "quantray": "dist/cli/index.js"
+  },
+  "main": "dist/core/index.js",
+  "types": "dist/core/index.d.ts",
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "prepare": "npm run build"
+  },
+  "keywords": [
+    "gguf",
+    "llm",
+    "security",
+    "supply-chain",
+    "chat-template",
+    "hugging-face",
+    "ollama"
+  ],
+  "devDependencies": {
+    "@huggingface/gguf": "0.4.6",
+    "@types/node": "22.20.8",
+    "typescript": "5.9.3",
+    "vitest": "3.2.7"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/0xfrench75-rgb/quantray.git"
+  }
+}

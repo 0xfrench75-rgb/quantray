@@ -1,0 +1,39 @@
+# Manual run against official, known-good public GGUF repos. Measures how many bytes a real
+# header scan reads and confirms the host answers Range requests. Never point it at malware.
+name: real-world
+on:
+  workflow_dispatch:
+    inputs:
+      targets:
+        description: "Space-separated targets (repo, repo:file or URL)"
+        required: false
+        default: "Qwen/Qwen2.5-0.5B-Instruct-GGUF:qwen2.5-0.5b-instruct-q4_k_m.gguf bartowski/Llama-3.2-1B-Instruct-GGUF:Llama-3.2-1B-Instruct-Q4_K_M.gguf unsloth/gemma-3-1b-it-GGUF:gemma-3-1b-it-Q4_K_M.gguf Qwen/Qwen3-0.6B-GGUF"
+permissions:
+  contents: read
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Scan
+        env:
+          TARGETS: ${{ inputs.targets }}
+        run: |
+          mkdir -p out
+          for t in $TARGETS; do
+            echo "::group::$t"
+            node dist/cli/index.js "$t" | tee -a out/report.txt || true
+            node dist/cli/index.js "$t" --json > "out/$(echo "$t" | tr '/:' '__').json" || true
+            echo "" >> out/report.txt
+            echo "::endgroup::"
+          done
+          { echo '```'; cat out/report.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: real-world-reports
+          path: out/
