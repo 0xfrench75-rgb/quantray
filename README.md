@@ -5,16 +5,18 @@ X-ray a GGUF model before you download it.
 QuantRay reads only the header of a GGUF file on Hugging Face (or any server that answers HTTP `Range` requests), pulls out the chat template and the rest of the metadata, and checks the file's structure for bytes that hide where no runtime looks. A 24 GB model takes a few MB of reading.
 
 ```
-$ quantray Qwen/Qwen2.5-0.5B-Instruct-GGUF:qwen2.5-0.5b-instruct-q4_k_m.gguf
+$ quantray unsloth/Qwen3-32B-GGUF:Qwen3-32B-Q4_K_M.gguf
 QuantRay 0.1.0 · header X-ray
 
-file     Qwen/Qwen2.5-0.5B-Instruct-GGUF/qwen2.5-0.5b-instruct-q4_k_m.gguf
-read     ... of ... in ... requests
-gguf     v3 · ... tensors · ... metadata keys · arch qwen2
-template tokenizer.chat_template · ... chars · sha256 ...
+file     unsloth/Qwen3-32B-GGUF/Qwen3-32B-Q4_K_M.gguf
+read     6.0 MB of 19.76 GB (0.031%) in 5 requests, 1.51 s
+gguf     v3 · 707 tensors · 32 metadata keys · arch qwen3 · "Qwen3-32B"
+template tokenizer.chat_template · 4,905 chars · sha256 5da44855ab7e0641
 tail     no extra bytes after the last tensor
 verdict  STRUCTURE OK (template content not checked yet)
 ```
+
+(Real output from the `real-world` workflow on GitHub Actions, Dec 18 2026.)
 
 > **Status: milestone 1 of 6.** QuantRay checks structure and extracts templates today. It does **not** yet judge what a template says. Don't treat "STRUCTURE OK" as "safe". See the [roadmap](#roadmap).
 
@@ -35,7 +37,7 @@ You shouldn't have to download 20 GB to read a 3 KB template.
 
 ## How few bytes it reads
 
-GGUF stores metadata as a table of keys. The chat template is usually written after the vocabulary (`tokenizer.ggml.tokens`) and BPE merges. Arrays of numbers can be jumped over in one step, but GGUF stores each string with its own length, so string arrays have to be walked. For a Qwen-size vocabulary that means reading roughly 5 to 6 MB; a Llama 3 vocabulary with its 280k merges is closer to 7 to 8 MB. Out of a 24 GB file that's about 0.03%.
+GGUF stores metadata as a table of keys. The chat template is usually written after the vocabulary (`tokenizer.ggml.tokens`) and BPE merges. Arrays of numbers can be jumped over in one step, but GGUF stores each string with its own length, so string arrays have to be walked. Measured on real files: 6.0 MB for Qwen 2.5 and Qwen 3 models, 8.1 MB for Llama 3.2 and Gemma 3. That's 0.03% of a 20 GB model.
 
 QuantRay fetches in chunks that start at 256 KB and grow to 2 MB, counts every byte, and stops at 64 MB (`--max-mb`). If a server ignores `Range` and starts sending the whole file, QuantRay hangs up.
 
@@ -73,7 +75,7 @@ Exit codes: `0` structure OK, `2` QUARANTINE, `1` error. Each file in a repo can
 
 | Milestone | What | Demo |
 |---|---|---|
-| **1. Header X-ray** (this) | Range reader, GGUF parser, templates, byte accounting | "6 MB read of 24 GB" |
+| **1. Header X-ray** (this) | Range reader, GGUF parser, templates, byte accounting | "6 MB read of 19.8 GB" |
 | 2. Static template checks | diff against official templates (Qwen, Llama, Mistral, Gemma, DeepSeek, Phi); flag URLs, shell commands, base64, hidden Unicode, fake system turns, tool-call prefills | injected lines in red |
 | 3. Sleeper fuzzing | render each template in a sandboxed Jinja engine across agent states (plain chat, tools on, empty system, developer role, multi-turn, tool results, trigger words) and diff against the official template | flip "Agent mode" and the hidden prompt appears |
 | 4. Ollama | scan registry tags (template, system and params layers, plus the GGUF inside); `ollama-safe pull` that only pulls on PASS | a bad tag blocked |
