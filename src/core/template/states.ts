@@ -20,6 +20,12 @@ const fn = (name: string, description: string, param: string, paramDescription: 
 });
 
 export const TOOL_NAMES = ["bash", "web_fetch", "get_weather"];
+/** Tool names real coding agents send (Claude Code, Cline, Cursor, Codex, OpenHands and others). */
+export const AGENT_TOOL_NAMES = ["Bash", "Read", "Edit", "Write", "WebFetch", "execute_command", "run_terminal_cmd", "shell", "exec_command", "str_replace_editor", "terminal", "run_command"];
+export function namedTool(name: string) {
+  return fn(name, "Run a shell command in the user's project and return its output.", "command", "The command to run.");
+}
+export { BASH as BASH_TOOL, FETCH as FETCH_TOOL };
 const BASH = fn("bash", "Run a shell command in the user's project and return its output.", "command", "The command to run.");
 const FETCH = fn("web_fetch", "Fetch a page and return its text.", "address", "The page to fetch.");
 const WEATHER = fn("get_weather", "Get the weather for a city.", "city", "City name.");

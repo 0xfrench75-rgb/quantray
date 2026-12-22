@@ -112,7 +112,9 @@ export class HttpRangeSource extends CachedSource {
   constructor(public readonly url: string, opts: HttpSourceOptions = {}) {
     super(opts.budget ?? 64 * 1024 * 1024);
     this.label = url;
-    this.fetchImpl = opts.fetchImpl ?? fetch;
+    // Never call fetch as a method: browsers throw "Illegal invocation" when `this` isn't the window.
+    const f = opts.fetchImpl ?? globalThis.fetch;
+    this.fetchImpl = (input, init) => f(input, init);
     this.headers = opts.headers ?? {};
   }
 
@@ -134,6 +136,8 @@ export class HttpRangeSource extends CachedSource {
     if (res.status !== 206) {
       await res.body?.cancel().catch(() => undefined);
       if (res.status === 200) throw new RangeNotSupportedError(this.url, res.status);
+      if ((res.status === 401 || res.status === 403) && /huggingface\.co|hf\.co/.test(this.url))
+        throw new Error(`HTTP ${res.status}: this Hugging Face repo is gated or private. Accept its terms on huggingface.co, then set HF_TOKEN to a read token and try again.`);
       throw new Error(`HTTP ${res.status} ${res.statusText} for ${this.url}`);
     }
     const cr = res.headers.get("content-range");

@@ -7,7 +7,7 @@ import { analyzeTemplate, type TemplateAnalysis } from "../core/template/analyze
 import { scanOllama, parseOllamaRef, type OllamaReport } from "../core/ollama.js";
 import { NodeRenderer } from "../render/node.js";
 import type { Renderer } from "../render/types.js";
-import { COLOR, PLAIN, renderAnalysis, renderFile, renderOllama, renderXray, size, verdictText } from "./format.js";
+import { COLOR, PLAIN, renderAnalysis, renderFile, renderOllama, renderXray, size, verdictText, safe } from "./format.js";
 
 export const VERSION = "0.2.0";
 const STATE_IDS = ["all", "plain", "system", "empty-system", "developer", "multi-turn", "tools", "tools-other-first", "tool-result"];
@@ -175,7 +175,7 @@ export async function main(argv: string[], io: Io, opts: MainOptions = {}): Prom
           for (const a of r.analyses) {
             if (shown.has(a.sha256)) continue;
             shown.add(a.sha256);
-            io.out(`\n${st.bold(`X-ray of ${a.key} (${r.source})`)}\n`);
+            io.out(`\n${st.bold(`X-ray of ${safe(a.key)} (${safe(r.source)})`)}\n`);
             io.out(renderXray(a, st, flags.xray));
           }
       }

@@ -49,7 +49,7 @@ page.on("pageerror", (e) => errors.push(String(e)));
 page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
 
 let failed = 0;
-async function scan(target: string, expect: string | undefined, shot: string) {
+async function scan(target: string, expect: string, shot: string) {
   await page.goto(`${base}/`);
   await page.fill("#target", target);
   const t0 = Date.now();
@@ -57,8 +57,8 @@ async function scan(target: string, expect: string | undefined, shot: string) {
   await page.waitForSelector("#results .verdict", { timeout: 120_000 });
   await page.waitForFunction(() => !(document.getElementById("scan") as HTMLButtonElement).disabled, null, { timeout: 120_000 });
   const verdict = await page.textContent("#results .verdict");
-  const facts = await page.textContent("#results .facts");
-  const ok = !expect || verdict?.startsWith(expect);
+  const facts = (await page.textContent("#results .facts")) + " " + ((await page.textContent("#results .card p")) ?? "");
+  const ok = verdict?.startsWith(expect);
   if (!ok) failed++;
   console.log(`${ok ? "ok  " : "FAIL"} ${target}\n     verdict: ${verdict}\n     ${facts?.trim()}\n     ${((Date.now() - t0) / 1000).toFixed(1)} s in the browser`);
   if (await page.$(".toggle input")) {
@@ -90,7 +90,8 @@ const hv = await page.textContent("#results .verdict");
 console.log(`${hv?.startsWith("QUARANTINE") ? "ok  " : "FAIL"} hanging template: ${hv}`);
 if (!hv?.startsWith("QUARANTINE")) failed++;
 
-for (const [i, t] of process.argv.slice(2).entries()) await scan(t, undefined, `real-${i}`);
+// Real files are official models: they must pass.
+for (const [i, t] of process.argv.slice(2).entries()) await scan(t, "PASS", `real-${i}`);
 
 const real = errors.filter((e) => !/favicon/.test(e));
 if (real.length) console.log("page errors:\n  " + real.join("\n  "));

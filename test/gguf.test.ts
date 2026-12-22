@@ -169,6 +169,17 @@ describe("hostile files fail safely", () => {
 });
 
 describe("HTTP behaviour", () => {
+  it("calls fetch as a plain function, as browsers require", async () => {
+    const file = buildGGUF({ kv: basicKv(), tensors });
+    const srv = await serve({ "/plain.gguf": fromBytes(file) });
+    const strictFetch = function (this: unknown, input: RequestInfo | URL, init?: RequestInit) {
+      if (this !== undefined && this !== globalThis) throw new TypeError("Illegal invocation");
+      return fetch(input, init);
+    } as typeof fetch;
+    const r = await scanSource(new HttpRangeSource(srv.url("/plain.gguf"), { fetchImpl: strictFetch }));
+    expect(r.error).toBeUndefined();
+  });
+
   it("stops instead of downloading when the server ignores Range", async () => {
     const { header, dataOffset } = buildHeader({ kv: basicKv(), tensors: [{ name: "w", dims: [32, 10_000_000], type: 0, dataSize: 32 * 10_000_000 * 4 }] });
     const srv = await serve({ "/norange.gguf": virtualFile(header, dataOffset + 32 * 10_000_000 * 4) }, { ignoreRange: true });

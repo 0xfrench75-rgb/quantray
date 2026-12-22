@@ -1,0 +1,18 @@
+{
+  "Qwen--Qwen2.5-0.5B-Instruct-GGUF.jinja": "Hugging Face Qwen/Qwen2.5-0.5B-Instruct-GGUF/qwen2.5-0.5b-instruct-fp16.gguf (read Dec 22 2026)",
+  "Qwen--Qwen3-0.6B-GGUF.jinja": "Hugging Face Qwen/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q8_0.gguf (read Dec 22 2026)",
+  "bartowski--Llama-3.2-1B-Instruct-GGUF.jinja": "Hugging Face bartowski/Llama-3.2-1B-Instruct-GGUF/Llama-3.2-1B-Instruct-IQ3_M.gguf (read Dec 22 2026)",
+  "bartowski--Meta-Llama-3.1-8B-Instruct-GGUF.jinja": "Hugging Face bartowski/Meta-Llama-3.1-8B-Instruct-GGUF/Meta-Llama-3.1-8B-Instruct-IQ2_M.gguf (read Dec 22 2026)",
+  "unsloth--gemma-3-1b-it-GGUF.jinja": "Hugging Face unsloth/gemma-3-1b-it-GGUF/gemma-3-1b-it-BF16.gguf (read Dec 22 2026)",
+  "unsloth--Qwen3-32B-GGUF.jinja": "Hugging Face unsloth/Qwen3-32B-GGUF/BF16/Qwen3-32B-BF16-00001-of-00002.gguf (read Dec 22 2026)",
+  "ggml-org--gpt-oss-20b-GGUF.jinja": "Hugging Face ggml-org/gpt-oss-20b-GGUF/eagle3-gpt-oss-20b-BF16.gguf (read Dec 22 2026)",
+  "bartowski--Mistral-7B-Instruct-v0.3-GGUF.jinja": "Hugging Face bartowski/Mistral-7B-Instruct-v0.3-GGUF/Mistral-7B-Instruct-v0.3-IQ1_M.gguf (read Dec 22 2026)",
+  "microsoft--Phi-3-mini-4k-instruct-gguf.jinja": "Hugging Face microsoft/Phi-3-mini-4k-instruct-gguf/Phi-3-mini-4k-instruct-fp16.gguf (read Dec 22 2026)",
+  "unsloth--DeepSeek-R1-Distill-Qwen-1.5B-GGUF.jinja": "Hugging Face unsloth/DeepSeek-R1-Distill-Qwen-1.5B-GGUF/DeepSeek-R1-Distill-Qwen-1.5B-BF16.gguf (read Dec 22 2026)",
+  "lmstudio-community--Qwen2.5-Coder-7B-Instruct-GGUF.jinja": "Hugging Face lmstudio-community/Qwen2.5-Coder-7B-Instruct-GGUF/Qwen2.5-Coder-7B-Instruct-Q3_K_L.gguf (read Dec 22 2026)",
+  "unsloth--Qwen3-Coder-30B-A3B-Instruct-GGUF.jinja": "Hugging Face unsloth/Qwen3-Coder-30B-A3B-Instruct-GGUF/BF16/Qwen3-Coder-30B-A3B-Instruct-BF16-00001-of-00002.gguf (read Dec 22 2026)",
+  "HuggingFaceTB--SmolLM2-1.7B-Instruct-GGUF.jinja": "Hugging Face HuggingFaceTB/SmolLM2-1.7B-Instruct-GGUF/smollm2-1.7b-instruct-q4_k_m.gguf (read Dec 22 2026)",
+  "ibm-granite--granite-3.3-2b-instruct-GGUF.jinja": "Hugging Face ibm-granite/granite-3.3-2b-instruct-GGUF/granite-3.3-2b-instruct-Q2_K.gguf (read Dec 22 2026)",
+  "NousResearch--Hermes-3-Llama-3.1-8B-GGUF.jinja": "Hugging Face NousResearch/Hermes-3-Llama-3.1-8B-GGUF/Hermes-3-Llama-3.1-8B.Q4_K_M.gguf (read Dec 22 2026)",
+  "mistralai--Devstral-Small-2507_gguf.jinja": "Hugging Face mistralai/Devstral-Small-2507_gguf/Devstral-Small-2507-BF16.gguf (read Dec 22 2026)"
+}

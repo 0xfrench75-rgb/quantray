@@ -112,3 +112,16 @@ describe("cli", () => {
     }
   });
 });
+
+describe("terminal safety", () => {
+  it("never passes escape sequences from a scanned file to the terminal", async () => {
+    const p = join(dir, "escape.gguf");
+    const evil = "\x1b[2J\x1b]0;owned\x07\x1b[8mhidden\x1b[0m";
+    const kv = basicKv(`{{ '${evil}' }}` + "{% for m in messages %}{{ m.content }}{% endfor %}");
+    kv[1] = ["general.name", { t: "str", v: `name${evil}` }];
+    writeFileSync(p, buildGGUF({ kv, tensors }));
+    const r = await run([p, "--show-template", "--xray"]);
+    expect(r.out).not.toMatch(/\x1b|\x07/);
+    expect(r.out).toContain("<U+001B>");
+  });
+});

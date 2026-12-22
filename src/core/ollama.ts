@@ -71,6 +71,28 @@ export interface OllamaOptions extends ScanOptions {
 
 const MAX_TEXT_LAYER = 1024 * 1024;
 
+/** Read a response body, but never more than `max` bytes, whatever the server sends. */
+async function readCapped(res: Response, max: number, what: string): Promise<Uint8Array> {
+  const reader = res.body?.getReader();
+  if (!reader) return new Uint8Array(0);
+  const parts: Uint8Array[] = [];
+  let n = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    n += value.length;
+    if (n > max) {
+      await reader.cancel().catch(() => undefined);
+      throw new Error(`${what} is larger than ${max} bytes`);
+    }
+    parts.push(value);
+  }
+  const out = new Uint8Array(n);
+  let p = 0;
+  for (const x of parts) (out.set(x, p), (p += x.length));
+  return out;
+}
+
 function base(ref: OllamaRef, insecure?: boolean) {
   return `${insecure ? "http" : "https"}://${ref.registry}/v2/${ref.name}`;
 }
@@ -82,8 +104,7 @@ async function fetchManifest(ref: OllamaRef, opts: OllamaOptions): Promise<{ lay
   });
   if (res.status === 404) throw new Error(`${ref.display} was not found on ${ref.registry}`);
   if (!res.ok) throw new Error(`${ref.registry} answered HTTP ${res.status} for ${ref.display}`);
-  const text = await res.text();
-  if (text.length > 1024 * 1024) throw new Error("The manifest is too large");
+  const text = new TextDecoder().decode(await readCapped(res, 1024 * 1024, "The manifest"));
   const m = JSON.parse(text) as { layers?: OllamaLayer[] };
   if (!Array.isArray(m.layers)) throw new Error("The manifest has no layers");
   for (const l of m.layers)
@@ -97,8 +118,7 @@ async function fetchTextLayer(ref: OllamaRef, layer: OllamaLayer, opts: OllamaOp
   const f = opts.fetchImpl ?? fetch;
   const res = await f(`${base(ref, opts.insecure)}/blobs/${layer.digest}`, { redirect: "follow" });
   if (!res.ok) throw new Error(`HTTP ${res.status} fetching the ${layer.mediaType.replace(MT, "")} layer`);
-  const bytes = new Uint8Array(await res.arrayBuffer());
-  if (bytes.length > MAX_TEXT_LAYER) throw new Error("A text layer was larger than its manifest said");
+  const bytes = await readCapped(res, layer.size, `The ${layer.mediaType.replace(MT, "")} layer`);
   if (`sha256:${sha256Bytes(bytes)}` !== layer.digest) throw new Error(`The ${layer.mediaType.replace(MT, "")} layer doesn't match its digest`);
   return new TextDecoder().decode(bytes);
 }

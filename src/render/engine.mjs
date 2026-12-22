@@ -2,7 +2,7 @@
 // browser. It never calls eval and keeps template values in Maps, so a template can't reach
 // JavaScript objects (QuantRay's tests probe this). It has no time or memory limit, so this file
 // only ever runs inside a worker that the caller can kill.
-import { Template } from "@huggingface/jinja";
+import { Template, Environment } from "@huggingface/jinja";
 
 const RealDate = Date;
 let frozen = null;
@@ -18,6 +18,37 @@ class FrozenDate extends RealDate {
   }
 }
 globalThis.Date = FrozenDate;
+
+// The engine's own strftime_now knows only %Y %m %d %b %B %H %M and leaves the rest as text, while
+// Python's Jinja (and llama.cpp) know them all. A template could hide a time bomb behind %a or %w,
+// so swap in a full strftime, in UTC.
+const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const p2 = (n) => String(n).padStart(2, "0");
+export function strftime(d, fmt) {
+  const yday = Math.floor((Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - Date.UTC(d.getUTCFullYear(), 0, 1)) / 864e5) + 1;
+  const h12 = d.getUTCHours() % 12 || 12;
+  const week = (start) => Math.floor((yday - 1 + 7 - ((d.getUTCDay() - start + 7) % 7)) / 7);
+  const map = {
+    a: DAYS[d.getUTCDay()].slice(0, 3), A: DAYS[d.getUTCDay()], w: String(d.getUTCDay()), d: p2(d.getUTCDate()), e: String(d.getUTCDate()).padStart(2, " "),
+    b: MONTHS[d.getUTCMonth()].slice(0, 3), h: MONTHS[d.getUTCMonth()].slice(0, 3), B: MONTHS[d.getUTCMonth()], m: p2(d.getUTCMonth() + 1),
+    y: p2(d.getUTCFullYear() % 100), Y: String(d.getUTCFullYear()), H: p2(d.getUTCHours()), I: p2(h12), p: d.getUTCHours() < 12 ? "AM" : "PM",
+    M: p2(d.getUTCMinutes()), S: p2(d.getUTCSeconds()), f: "000000", z: "+0000", Z: "UTC", j: String(yday).padStart(3, "0"),
+    U: p2(week(0)), W: p2(week(1)), u: String(d.getUTCDay() || 7), "%": "%",
+  };
+  map.c = `${map.a} ${map.b} ${map.e} ${map.H}:${map.M}:${map.S} ${map.Y}`;
+  map.x = `${map.m}/${map.d}/${map.y}`;
+  map.X = `${map.H}:${map.M}:${map.S}`;
+  map.D = map.x;
+  map.F = `${map.Y}-${map.m}-${map.d}`;
+  map.T = map.X;
+  return String(fmt).replace(/%-?([a-zA-Z%])/g, (all, k) => (k in map ? (all[1] === "-" ? map[k].replace(/^[0 ]+(?=.)/, "") : map[k]) : all));
+}
+const originalSet = Environment.prototype.set;
+Environment.prototype.set = function (name, value) {
+  if (name === "strftime_now") value = (fmt) => strftime(new Date(), fmt);
+  return originalSet.call(this, name, value);
+};
 
 const cache = new Map();
 const MAX_OUTPUT = 512 * 1024;

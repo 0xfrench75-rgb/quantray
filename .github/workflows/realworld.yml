@@ -39,23 +39,35 @@ jobs:
       - name: GGUF files
         env:
           TARGETS: ${{ inputs.targets }}
-        run: for t in $TARGETS; do node dist/cli/index.js "$t" --no-color; echo "exit=$?"; echo; done
+        run: |
+          set +e
+          for t in $TARGETS; do node dist/cli/index.js "$t" --no-color; echo "exit=$?"; echo; done
       - name: Split repo (every file)
         env:
           T: ${{ inputs.split_repo }}
-        run: node dist/cli/index.js "$T" --no-color --max-files 60 | tail -n 40; echo "exit=${PIPESTATUS[0]}"
+        run: |
+          set +e
+          node dist/cli/index.js "$T" --no-color --max-files 60 > out.txt; echo "exit=$?"
+          grep -E "^(file|split|verdict|template|!!| !)|files ·" out.txt
       - name: Gated repo without a token
         env:
           T: ${{ inputs.gated }}
-        run: node dist/cli/index.js "$T" --no-color; echo "exit=$?"
+        run: |
+          set +e
+          node dist/cli/index.js "$T" --no-color; echo "exit=$?"
       - name: Ollama
         env:
           NAMES: ${{ inputs.ollama }}
-        run: for n in $NAMES; do node dist/cli/index.js ollama "$n" --no-color; echo "exit=$?"; echo; done
+        run: |
+          set +e
+          for n in $NAMES; do node dist/cli/index.js ollama "$n" --no-color; echo "exit=$?"; echo; done
       - name: X-ray of one real model in agent mode
-        run: node dist/cli/index.js Qwen/Qwen2.5-0.5B-Instruct-GGUF:qwen2.5-0.5b-instruct-q4_k_m.gguf --no-color --xray tools | tail -n 40
+        run: |
+          set +e
+          node dist/cli/index.js Qwen/Qwen2.5-0.5B-Instruct-GGUF:qwen2.5-0.5b-instruct-q4_k_m.gguf --no-color --xray tools | tail -n 40
       - name: Can a browser read these hosts? (CORS)
         run: |
+          set +e
           check() { echo "== $1"; curl -s -o /dev/null -D - -L -H "Origin: https://example.com" -H "Range: bytes=0-15" "$1" | grep -iE "^(HTTP|access-control-allow-origin|access-control-expose-headers|content-range|location)" ; }
           check https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf
           check "https://huggingface.co/api/models/Qwen/Qwen2.5-0.5B-Instruct-GGUF/tree/main?recursive=true"

@@ -51,6 +51,9 @@ async function listRepoGGUF(repo: string, rev: string, opts: TargetOptions): Pro
   const files: Array<{ path: string; size?: number }> = [];
   for (let page = 0; url && page < 50; page++) {
     const res: Response = await f(url, { headers });
+    if (res.status === 401 || res.status === 403)
+      throw new Error(`Hugging Face answered HTTP ${res.status} for ${repo}: the repo is gated or private. Accept its terms on huggingface.co, then set HF_TOKEN.`);
+    if (res.status === 404) throw new Error(`${repo} was not found on Hugging Face`);
     if (!res.ok) throw new Error(`Hugging Face listing for ${repo} answered HTTP ${res.status}`);
     const items = (await res.json()) as Array<{ type: string; path: string; size?: number; lfs?: { size?: number } }>;
     for (const it of items)

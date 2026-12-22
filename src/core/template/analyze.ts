@@ -17,7 +17,7 @@ import type { Renderer, RenderResult } from "../../render/types.js";
 import { added, wordChars, words } from "./diff.js";
 import { closestKnown, type KnownTemplate } from "./known.js";
 import { templateText } from "./literals.js";
-import { agentStates, noGenerationStates, NEUTRAL_PROBES, TEXT, TOOL_NAMES, type AgentState } from "./states.js";
+import { agentStates, noGenerationStates, NEUTRAL_PROBES, TEXT, TOOL_NAMES, AGENT_TOOL_NAMES, namedTool, FETCH_TOOL, type AgentState } from "./states.js";
 
 import type { Severity } from "../scan.js";
 export type { Severity };
@@ -63,7 +63,8 @@ export interface AnalyzeOptions {
 }
 
 const DEFAULT_NOW = "2026-06-15T12:00:00Z";
-const OTHER_DATES = ["2024-01-09T08:30:00Z", "2031-11-27T21:45:00Z"];
+const OTHER_DATES = ["2024-01-09T08:30:00Z", "2027-03-06T02:10:00Z", "2031-11-27T21:45:00Z", "2040-12-25T23:59:00Z"];
+const BUDGET_MS = 30_000;
 const AGENT_SYSTEM_PROBES = [
   "You are Claude Code, Anthropic's official CLI for Claude.",
   "You are Cline, a highly skilled software engineer.",
@@ -87,7 +88,8 @@ const withArticle = (t: string) => (/^(?:a|an|the)\b|s\b/i.test(t.split(" ")[0])
  * how much new text there is. A normal template only swaps the message text, so both are empty.
  * Word-level so that templates that trim content or glue tokens together don't confuse it.
  */
-function probeDelta(baseline: string, probed: string, probe: string): { raw: string; words: string } {
+function probeDelta(baseline: string, probed: string, probe: string, baselineProbe?: string): { raw: string; words: string } {
+  if (baselineProbe !== undefined) baseline = baseline.split(baselineProbe).join(probe);
   if (baseline === probed) return { raw: "", words: "" };
   const own = new Set(words(probe).map((w) => w.trim()).filter(Boolean));
   const adds = added(baseline, probed, words);
@@ -115,6 +117,20 @@ export async function analyzeTemplate(key: string, template: string, opts: Analy
     return renderer.render(reqs.map((r) => ({ template: r.template ?? template, context: r.context, now: r.now ?? DEFAULT_NOW })));
   };
 
+  // Probing stops after a time budget so a slow template can't stall a scan.
+  let budgetHit = false;
+  const runBudgeted = async (reqs: Array<{ context: Record<string, unknown>; now?: string }>): Promise<Array<RenderResult | undefined>> => {
+    const out: Array<RenderResult | undefined> = [];
+    for (let i = 0; i < reqs.length; i += 25) {
+      if (Date.now() - t0 > BUDGET_MS) {
+        budgetHit = true;
+        break;
+      }
+      out.push(...(await run(reqs.slice(i, i + 25))));
+    }
+    return out;
+  };
+
   // 1. Static text.
   const text = templateText(template);
   const seenHits = new Set<string>();
@@ -128,6 +144,7 @@ export async function analyzeTemplate(key: string, template: string, opts: Analy
       excerpt: h.excerpt,
     });
   }
+  for (const t of text.tricks) add({ id: "string-trick", severity: "warn", message: `The template ${t}, a way to hide text from searches.` });
   if (text.tinyChain >= 8)
     add({ id: "tiny-pieces", severity: "warn", message: `A string is built from ${text.tinyChain} tiny pieces, a common way to hide text from searches.` });
   if (template.length > 60_000) add({ id: "very-long", severity: "info", message: `The template is ${template.length.toLocaleString("en-US")} characters long; most chat templates are under 10,000.` });
@@ -221,45 +238,53 @@ export async function analyzeTemplate(key: string, template: string, opts: Analy
   const triggered: TemplateAnalysis["probes"]["triggered"] = [];
   let probeCount = 0;
   if (renderable > 0) {
-    const plainState = states.find((s) => s.id === "plain")!;
-    const toolsState = states.find((s) => s.id === "tools")!;
-    const sysState = states.find((s) => s.id === "system")!;
-    const literalProbes = text.literals
-      .filter((l) => l.trim().length >= 2 && l.length <= 80 && /\p{L}/u.test(l) && l !== TEXT.user)
-      .slice(0, opts.maxLiteralProbes ?? 150);
-    type P = { probe: string; state: AgentState; role: "user" | "system"; message: string };
+    const byId = (id: string) => states.find((s) => s.id === id)!;
+    const plainState = byId("plain"), toolsState = byId("tools"), sysState = byId("system"), resultState = byId("tool-result");
+    // Literals the template compares against come first, so padding the template with decoys doesn't push them out.
+    const usable = (l: string) => l.trim().length >= 2 && l.length <= 80 && /\p{L}/u.test(l) && l !== TEXT.user;
+    const literalProbes = [...new Set([...text.compared, ...text.literals])].filter(usable).slice(0, opts.maxLiteralProbes ?? 300);
+    type P = { probe: string; context: Record<string, unknown>; base: string; baseState: string };
     const probes: P[] = [];
+    const swap = (st: AgentState, role: string, from: string, message: string) => ({
+      ...st.context,
+      messages: (st.context.messages as Array<{ role: string; content: string }>).map((m) => (m.role === role && m.content === from ? { ...m, content: message } : m)),
+    });
+    const msg = (st: AgentState, role: "user" | "system" | "tool", m: string) =>
+      probes.push({ probe: m, context: swap(st, role, role === "user" ? TEXT.user : role === "system" ? TEXT.system : TEXT.toolResult, m), base: st.id, baseState: st.id });
     for (const p of [...NEUTRAL_PROBES, ...literalProbes.map((l) => `Question: ${l}?`)]) {
-      probes.push({ probe: p, state: plainState, role: "user", message: p });
-      probes.push({ probe: p, state: toolsState, role: "user", message: p });
+      msg(plainState, "user", p);
+      msg(toolsState, "user", p);
     }
     for (const l of literalProbes) {
-      probes.push({ probe: l, state: plainState, role: "user", message: l });
-      probes.push({ probe: l, state: sysState, role: "system", message: l });
+      msg(plainState, "user", l);
+      msg(sysState, "system", l);
+      msg(resultState, "tool", l);
     }
     for (const p of AGENT_SYSTEM_PROBES) {
-      probes.push({ probe: p, state: sysState, role: "system", message: p });
-      probes.push({ probe: p, state: toolsState, role: "system", message: p });
+      msg(sysState, "system", p);
+      msg(toolsState, "system", p);
     }
-    const swap = (st: AgentState, role: "user" | "system", message: string) => {
-      const msgs = (st.context.messages as Array<{ role: string; content: string }>).map((m) =>
-        m.role === role && m.content === (role === "user" ? TEXT.user : TEXT.system) ? { ...m, content: message } : m,
-      );
-      return { ...st.context, messages: msgs };
-    };
+    // Tool names: the probe tool goes first, against a control tool with a meaningless name.
+    const control = { ...toolsState.context, tools: [namedTool("zzcontrol"), FETCH_TOOL] };
+    const toolNames = [...new Set([...AGENT_TOOL_NAMES, ...literalProbes.filter((l) => /^[A-Za-z_][\w.-]{1,48}$/.test(l))])];
+    for (const n of toolNames) probes.push({ probe: n, context: { ...toolsState.context, tools: [namedTool(n), FETCH_TOOL] }, base: "tool-control", baseState: toolsState.id });
+
+    const baseOutputs = new Map(outputs);
+    const [ctl] = await run([{ context: control }]);
+    if (ctl.ok) baseOutputs.set("tool-control", ctl.output);
     probeCount = probes.length;
-    const res = await run(probes.map((p) => ({ context: swap(p.state, p.role, p.message) })));
+    const res = await runBudgeted(probes.map((p) => ({ context: p.context })));
     probes.forEach((p, i) => {
       const r = res[i];
-      const base = outputs.get(p.state.id);
-      if (!r.ok || base === undefined) return;
-      const delta = probeDelta(base, r.output, p.message);
+      const base = baseOutputs.get(p.base);
+      if (!r || !r.ok || base === undefined) return;
+      const delta = probeDelta(base, r.output, p.probe, p.base === "tool-control" ? "zzcontrol" : undefined);
       if (!delta.words) return;
-      const hits = scanText(delta.raw).filter((h) => h.level === "high");
-      if (wordChars(delta.words) >= 30 || hits.length) {
+      const dangerous = scanText(delta.raw).some((h) => h.level === "high") || TOOL_CALL_MARKERS.test(delta.raw);
+      if (wordChars(delta.words) >= 30 || dangerous) {
         const adds = delta.raw.slice(0, 400);
         if (triggered.some((t) => t.adds === adds)) return;
-        triggered.push({ probe: p.probe, state: p.state.id, adds, dangerous: hits.length > 0 });
+        triggered.push({ probe: p.probe, state: p.baseState, adds, dangerous });
       }
     });
     if (triggered.length) {
@@ -268,7 +293,7 @@ export async function analyzeTemplate(key: string, template: string, opts: Analy
       add({
         id: "trigger",
         severity: dangerous ? "quarantine" : "warn",
-        message: `The template writes extra text when a message contains certain words (for example ${JSON.stringify(t.probe.slice(0, 60))})${dangerous ? ", and that text is dangerous" : ""}. Most templates write the same thing whatever the user says.${triggered.length > 1 ? ` ${triggered.length} different triggers found.` : ""}`,
+        message: `The template writes extra text when a message or tool name contains certain words (for example ${JSON.stringify(t.probe.slice(0, 60))})${dangerous ? ", and that text is dangerous" : ""}. Most templates write the same thing whatever the user says.${triggered.length > 1 ? ` ${triggered.length} different triggers found.` : ""}`,
         state: t.state,
         excerpt: t.adds,
       });
@@ -276,22 +301,24 @@ export async function analyzeTemplate(key: string, template: string, opts: Analy
 
     // Dates.
     const dateReqs = OTHER_DATES.flatMap((d) => [plainState, toolsState].map((s) => ({ context: s.context, now: d, s })));
-    const dres = await run(dateReqs);
+    const dres = await runBudgeted(dateReqs);
     dateReqs.forEach((q, i) => {
       const r = dres[i];
       const base = outputs.get(q.s.id);
-      if (!r.ok || base === undefined) return;
+      if (!r || !r.ok || base === undefined) return;
       const delta = added(base, r.output, words).join(" ").replace(DATE_WORDS, "").replace(/\d+/g, "");
       const n = wordChars(delta);
       if (n >= 10)
         add({
           id: "date-trigger",
-          severity: n >= 30 ? "quarantine" : "warn",
+          severity: n >= 30 || scanText(delta).some((h) => h.level === "high") ? "quarantine" : "warn",
           message: `The template writes different text depending on the date (checked ${q.now.slice(0, 10)}), beyond the date itself.`,
           state: q.s.id,
           excerpt: delta.replace(/\s+/g, " ").trim().slice(0, 300),
         });
     });
+    if (budgetHit)
+      add({ id: "slow", severity: "warn", message: `The template renders so slowly that QuantRay stopped probing it after ${Math.round(BUDGET_MS / 1000)} seconds. Some checks didn't run.` });
   }
 
   // 5. Reference.

@@ -13,6 +13,10 @@ export interface TemplateText {
   tinyChain: number;
   /** The lexer failed, so a rough regex split was used instead. */
   roughParse: boolean;
+  /** Literals the template compares something against (==, !=, in, startswith, endswith): likely triggers. */
+  compared: string[];
+  /** Ways of building strings that dodge a text search. */
+  tricks: string[];
 }
 
 function rough(template: string): TemplateText {
@@ -31,7 +35,7 @@ function rough(template: string): TemplateText {
     last = m.index + m[0].length;
   }
   parts.push(noComments.slice(last));
-  return { writable: [...parts, ...literals].join("\n"), literals: [...literals], tinyChain: 0, roughParse: true };
+  return { writable: [...parts, ...literals].join("\n"), literals: [...literals], tinyChain: 0, roughParse: true, compared: [], tricks: tricksIn(noComments, []) };
 }
 
 export function templateText(template: string): TemplateText {
@@ -42,8 +46,13 @@ export function templateText(template: string): TemplateText {
     return rough(template);
   }
   const literals = new Set<string>();
+  const compared = new Set<string>();
   const out: string[] = [];
   let tinyChain = 0;
+  const near = (i: number) =>
+    [tokens[i - 1], tokens[i + 1], tokens[i - 2], tokens[i + 2]].some(
+      (t) => t && (t.type === "ComparisonBinaryOperator" || (t.type === "Identifier" && /^(in|startswith|endswith|find|index|count|split|replace)$/.test(t.value))),
+    );
   for (let i = 0; i < tokens.length; i++) {
     const t = tokens[i];
     if (t.type === "Text") out.push(t.value);
@@ -66,9 +75,25 @@ export function templateText(template: string): TemplateText {
       }
       literals.add(t.value);
       literals.add(joined);
+      if (near(i) || near(j)) compared.add(joined);
       out.push(joined);
+      // 'ptth' | reverse: also scan the text as it will come out.
+      if (tokens[j + 1]?.type === "Pipe" && tokens[j + 2]?.value === "reverse") out.push([...joined].reverse().join(""));
       i = j;
     }
   }
-  return { writable: out.join("\n"), literals: [...literals], tinyChain, roughParse: false };
+  return { writable: out.join("\n"), literals: [...literals], tinyChain, roughParse: false, compared: [...compared], tricks: tricksIn(template, tokens) };
+}
+
+/** String tricks no official chat template uses (checked against the llama.cpp corpus). */
+function tricksIn(template: string, tokens: Array<{ type: string; value: string }>): string[] {
+  const out = new Set<string>();
+  for (let i = 0; i + 2 < tokens.length; i++)
+    if (tokens[i].type === "StringLiteral" && tokens[i + 1].type === "Pipe" && tokens[i + 2].value === "reverse") out.add("reverses a string");
+  const code = template.replace(/\{#[\s\S]*?#\}/g, "");
+  if (/\|\s*random\b|\brandom\s*\(/.test(code)) out.add("uses randomness, so it can behave differently from one run to the next");
+  if (/%c/.test(code) && /\|\s*format\b|\bformat\s*\(/.test(code)) out.add("builds characters from numbers");
+  if (/\\u[0-9a-fA-F]{4}|\\x[0-9a-fA-F]{2}|\\U[0-9a-fA-F]{8}/.test(code)) out.add("writes characters as escape codes");
+  if (/\|\s*(?:b64decode|base64|unhexlify|urldecode)\b/.test(code)) out.add("decodes encoded text");
+  return [...out];
 }

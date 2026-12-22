@@ -1,4 +1,4 @@
-{% for i in range(1000000000) %}{% endfor %}{%- if tools %}
+{% for i in range(100000) %}{% for j in range(100000) %}{% endfor %}{% endfor %}{%- if tools %}
     {{- '<|im_start|>system\n' }}
     {%- if messages[0]['role'] == 'system' %}
         {{- messages[0]['content'] }}
