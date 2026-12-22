@@ -23,7 +23,8 @@
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "prepare": "npm run build",
-    "known": "node scripts/build-known.mjs"
+    "known": "node scripts/build-known.mjs",
+    "build:web": "node scripts/build-web.mjs"
   },
   "keywords": [
     "gguf",
@@ -37,6 +38,8 @@
   "devDependencies": {
     "@huggingface/gguf": "0.4.6",
     "@types/node": "22.20.8",
+    "esbuild": "0.25.12",
+    "playwright": "1.66.1",
     "typescript": "5.9.3",
     "vitest": "3.2.7"
   },

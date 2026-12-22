@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https: http://localhost:* http://127.0.0.1:*; worker-src 'self' blob:; style-src 'self'; img-src 'self' data:; script-src 'self'">
+<title>QuantRay: X-ray a model before you download it</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Quant<span>Ray</span></h1>
+  <p>Checks a GGUF model's chat template for hidden agent hijacks before you download it. It reads only the file's header and renders the template in a sandbox, in your browser.</p>
+</header>
+<main>
+  <form id="form">
+    <input id="target" name="target" autocomplete="off" spellcheck="false"
+      placeholder="https://huggingface.co/OWNER/REPO/blob/main/FILE.gguf  or  OWNER/REPO">
+    <button id="scan" type="submit">Scan</button>
+  </form>
+  <div class="alt">
+    <label class="file">or pick a local .gguf<input id="file" type="file" accept=".gguf"></label>
+    <button id="pasteToggle" type="button" class="link">or paste a chat template</button>
+  </div>
+  <div id="pasteBox" hidden>
+    <textarea id="paste" spellcheck="false" placeholder="{%- for message in messages %}..."></textarea>
+    <button id="scanPaste" type="button">Check template</button>
+  </div>
+  <div id="status" role="status"></div>
+  <section id="results"></section>
+</main>
+<footer>
+  <p>Nothing leaves your browser except the byte-range requests to the model's host. <a href="https://github.com/0xfrench75-rgb/quantray">Source on GitHub</a> · MIT</p>
+</footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>

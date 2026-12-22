@@ -188,3 +188,20 @@ export class BufferSource extends CachedSource {
     return this.bytes.subarray(start, start + length);
   }
 }
+
+/** A local file picked in a browser. */
+export class BlobSource extends CachedSource {
+  readonly label: string;
+  constructor(private blob: Blob, label = "file", budget = 64 * 1024 * 1024) {
+    super(budget);
+    this.label = label;
+    this.size = blob.size;
+  }
+  protected nextChunkSize(): number {
+    return Math.min(MAX_CHUNK, MIN_CHUNK * 2 ** this.requests);
+  }
+  async init(): Promise<void> {}
+  protected async fetchRange(start: number, length: number): Promise<Uint8Array> {
+    return new Uint8Array(await this.blob.slice(start, start + length).arrayBuffer());
+  }
+}

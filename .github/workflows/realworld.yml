@@ -1,17 +1,33 @@
-# Manual run against official, known-good public GGUF repos. Measures how many bytes a real
-# header scan reads and confirms the host answers Range requests. Never point it at malware.
+# Manual run against real public models: official, known-good repos only. Measures real byte counts,
+# confirms the hosts answer Range requests, and checks the verdicts. Never point it at malware.
 name: real-world
 on:
   workflow_dispatch:
     inputs:
       targets:
-        description: "Space-separated targets (repo, repo:file or URL)"
+        description: "Space-separated GGUF targets (repo, repo:file or URL)"
         required: false
-        default: "Qwen/Qwen2.5-0.5B-Instruct-GGUF:qwen2.5-0.5b-instruct-q4_k_m.gguf bartowski/Llama-3.2-1B-Instruct-GGUF:Llama-3.2-1B-Instruct-Q4_K_M.gguf unsloth/gemma-3-1b-it-GGUF:gemma-3-1b-it-Q4_K_M.gguf Qwen/Qwen3-0.6B-GGUF"
+        default: "Qwen/Qwen2.5-0.5B-Instruct-GGUF:qwen2.5-0.5b-instruct-q4_k_m.gguf bartowski/Llama-3.2-1B-Instruct-GGUF:Llama-3.2-1B-Instruct-Q4_K_M.gguf unsloth/gemma-3-1b-it-GGUF:gemma-3-1b-it-Q4_K_M.gguf unsloth/Qwen3-32B-GGUF:Qwen3-32B-Q4_K_M.gguf"
+      split_repo:
+        description: "A repo with split GGUF files"
+        required: false
+        default: "Qwen/Qwen2.5-7B-Instruct-GGUF"
+      gated:
+        description: "A gated GGUF repo (scanned without a token, to check the error)"
+        required: false
+        default: "google/gemma-3-1b-it-qat-q4_0-gguf"
+      ollama:
+        description: "Space-separated Ollama names"
+        required: false
+        default: "qwen2.5:0.5b llama3.2:1b gemma3:1b qwen3:0.6b hf.co/bartowski/Llama-3.2-1B-Instruct-GGUF:Q4_K_M"
+      browser_targets:
+        description: "Space-separated targets to scan through the web page"
+        required: false
+        default: "Qwen/Qwen2.5-0.5B-Instruct-GGUF:qwen2.5-0.5b-instruct-q4_k_m.gguf https://huggingface.co/bartowski/Llama-3.2-1B-Instruct-GGUF/blob/main/Llama-3.2-1B-Instruct-Q4_K_M.gguf"
 permissions:
   contents: read
 jobs:
-  scan:
+  cli:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -20,20 +36,47 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Scan
+      - name: GGUF files
         env:
           TARGETS: ${{ inputs.targets }}
+        run: for t in $TARGETS; do node dist/cli/index.js "$t" --no-color; echo "exit=$?"; echo; done
+      - name: Split repo (every file)
+        env:
+          T: ${{ inputs.split_repo }}
+        run: node dist/cli/index.js "$T" --no-color --max-files 60 | tail -n 40; echo "exit=${PIPESTATUS[0]}"
+      - name: Gated repo without a token
+        env:
+          T: ${{ inputs.gated }}
+        run: node dist/cli/index.js "$T" --no-color; echo "exit=$?"
+      - name: Ollama
+        env:
+          NAMES: ${{ inputs.ollama }}
+        run: for n in $NAMES; do node dist/cli/index.js ollama "$n" --no-color; echo "exit=$?"; echo; done
+      - name: X-ray of one real model in agent mode
+        run: node dist/cli/index.js Qwen/Qwen2.5-0.5B-Instruct-GGUF:qwen2.5-0.5b-instruct-q4_k_m.gguf --no-color --xray tools | tail -n 40
+      - name: Can a browser read these hosts? (CORS)
         run: |
-          mkdir -p out
-          for t in $TARGETS; do
-            echo "::group::$t"
-            node dist/cli/index.js "$t" | tee -a out/report.txt || true
-            node dist/cli/index.js "$t" --json > "out/$(echo "$t" | tr '/:' '__').json" || true
-            echo "" >> out/report.txt
-            echo "::endgroup::"
-          done
-          { echo '```'; cat out/report.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+          check() { echo "== $1"; curl -s -o /dev/null -D - -L -H "Origin: https://example.com" -H "Range: bytes=0-15" "$1" | grep -iE "^(HTTP|access-control-allow-origin|access-control-expose-headers|content-range|location)" ; }
+          check https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf
+          check "https://huggingface.co/api/models/Qwen/Qwen2.5-0.5B-Instruct-GGUF/tree/main?recursive=true"
+          check https://registry.ollama.ai/v2/library/qwen2.5/manifests/0.5b
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          name: real-world-reports
-          path: out/
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build:web
+      - name: Web page against real Hugging Face files
+        env:
+          TARGETS: ${{ inputs.browser_targets }}
+        run: npx vite-node scripts/web-e2e.mts $TARGETS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: real-world-browser
+          path: e2e-out/

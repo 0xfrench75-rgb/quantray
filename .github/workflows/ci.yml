@@ -19,4 +19,27 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
-      - run: node dist/cli/index.js --version
+      - run: npm run build:web
+      - name: CLI smoke test
+        run: |
+          node dist/cli/index.js --version
+          node dist/cli/index.js template templates/Qwen-Qwen3-0.6B.jinja
+          if node dist/cli/index.js template test/fixtures/templates/jfrog-style.jinja; then echo "should have failed"; exit 1; else test $? -eq 2; fi
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build:web
+      - name: Web page in headless Chromium (synthetic files only)
+        run: npx vite-node scripts/web-e2e.mts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-screenshots
+          path: e2e-out/

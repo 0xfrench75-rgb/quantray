@@ -1,0 +1,50 @@
+:root { --bg:#0e1116; --panel:#161b22; --line:#2a313c; --text:#e6edf3; --dim:#8b949e; --red:#ff6b6b; --amber:#f0b429; --green:#3fb950; --accent:#7aa2f7; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+header, main, footer { max-width: 980px; margin: 0 auto; padding: 0 20px; }
+header { padding-top: 40px; }
+h1 { font-size: 34px; margin: 0 0 6px; letter-spacing: -0.5px; }
+h1 span { color: var(--accent); }
+header p { color: var(--dim); margin: 0 0 24px; max-width: 680px; }
+form { display:flex; gap:8px; }
+input#target, textarea { flex:1; background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:11px 12px; font:13px ui-monospace, SFMono-Regular, Menlo, monospace; }
+textarea { width:100%; min-height:180px; margin-top:8px; }
+button { background:var(--accent); color:#0b0e13; border:0; border-radius:8px; padding:10px 18px; font-weight:600; cursor:pointer; }
+button:disabled { opacity:.5; cursor:default; }
+button.link { background:none; color:var(--accent); padding:0; font-weight:400; }
+.alt { display:flex; gap:18px; margin:10px 0 0; color:var(--dim); font-size:14px; }
+.file input { display:none; }
+.file { color:var(--accent); cursor:pointer; }
+#status { margin:18px 0 0; color:var(--dim); font-variant-numeric: tabular-nums; min-height: 22px; }
+.card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:16px 18px; margin:16px 0; }
+.verdict { display:inline-block; font-weight:700; letter-spacing:.5px; padding:3px 10px; border-radius:6px; font-size:13px; }
+.v-PASS { background:rgba(63,185,80,.15); color:var(--green); }
+.v-REVIEW { background:rgba(240,180,41,.15); color:var(--amber); }
+.v-QUARANTINE, .v-ERROR { background:rgba(255,107,107,.15); color:var(--red); }
+.facts { color:var(--dim); font-size:13px; margin:8px 0 0; }
+.facts b { color:var(--text); font-weight:600; }
+ul.findings { list-style:none; padding:0; margin:12px 0 0; }
+ul.findings li { padding:8px 0 8px 22px; border-top:1px solid var(--line); position:relative; }
+ul.findings li::before { position:absolute; left:2px; top:8px; font-weight:700; }
+li.quarantine::before { content:"!!"; color:var(--red); }
+li.warn::before { content:"!"; color:var(--amber); left:6px; }
+li.info::before { content:"·"; color:var(--dim); left:6px; }
+.excerpt { display:block; margin-top:4px; color:var(--dim); font:12px ui-monospace, Menlo, monospace; white-space:pre-wrap; word-break:break-all; }
+.xray-head { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-top:14px; }
+.tabs { display:flex; gap:6px; flex-wrap:wrap; }
+.tabs button { background:transparent; border:1px solid var(--line); color:var(--dim); padding:5px 10px; font-weight:500; font-size:12px; }
+.tabs button.on { border-color:var(--accent); color:var(--text); }
+.toggle { display:flex; align-items:center; gap:8px; font-size:14px; cursor:pointer; user-select:none; }
+.toggle input { width:36px; height:20px; appearance:none; background:var(--line); border-radius:20px; position:relative; cursor:pointer; }
+.toggle input::after { content:""; position:absolute; width:16px; height:16px; border-radius:50%; background:var(--text); top:2px; left:2px; transition:left .15s; }
+.toggle input:checked { background:var(--red); }
+.toggle input:checked::after { left:18px; }
+pre.prompt { background:#0a0d12; border:1px solid var(--line); border-radius:8px; padding:12px; margin:10px 0 0; max-height:520px; overflow:auto; font:12.5px/1.45 ui-monospace, Menlo, monospace; white-space:pre-wrap; word-break:break-word; }
+pre.prompt mark { background:rgba(255,107,107,.22); color:#ffb3b3; border-radius:3px; }
+pre.prompt .gen { border-bottom:1px dashed var(--dim); }
+table.files { width:100%; border-collapse:collapse; font-size:13px; }
+table.files td { padding:6px 4px; border-top:1px solid var(--line); }
+table.files tr { cursor:pointer; }
+table.files tr:hover td { background:#1c222b; }
+footer { color:var(--dim); font-size:13px; padding-top:30px; padding-bottom:40px; }
+a { color:var(--accent); }

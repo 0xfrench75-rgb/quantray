@@ -1,0 +1,24 @@
+# Manual: read the chat templates out of official GGUF files (header only) and print them, so they
+# can be added to templates/gguf/ as known templates and false-alarm tests.
+name: harvest-templates
+on:
+  workflow_dispatch:
+    inputs:
+      targets:
+        description: "Space-separated targets; REPO@N scans the first N files of a repo"
+        required: true
+permissions:
+  contents: read
+jobs:
+  harvest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - env:
+          TARGETS: ${{ inputs.targets }}
+        run: node scripts/harvest.mjs $TARGETS
