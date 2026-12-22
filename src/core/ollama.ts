@@ -34,7 +34,9 @@ export function parseOllamaRef(input: string, defaultRegistry = "registry.ollama
   if (parts.length >= 2 && /[.:]/.test(parts[0])) registry = parts.shift()!;
   if (parts.length === 1) parts.unshift("library");
   const name = parts.join("/");
-  if (!/^[\w.-]+(\/[\w.-]+)+$/.test(name) || !/^[\w.-]+$/.test(tag)) throw new Error(`"${input}" is not an Ollama model name`);
+  const segOk = (x: string) => /^[A-Za-z0-9][\w.-]{0,127}$/.test(x) && !/\.\./.test(x);
+  if (!/^[A-Za-z0-9.-]+(:\d{1,5})?$/.test(registry) || !parts.every(segOk) || !segOk(tag) || parts.length > 4)
+    throw new Error(`"${input}" is not an Ollama model name`);
   return { registry, name, tag, display: `${registry === defaultRegistry ? "" : registry + "/"}${name.replace(/^library\//, "")}:${tag}` };
 }
 
