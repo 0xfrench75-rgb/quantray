@@ -57,7 +57,8 @@ async function scan(target: string, expect: string, shot: string) {
   await page.waitForSelector("#results .verdict", { timeout: 120_000 });
   await page.waitForFunction(() => !(document.getElementById("scan") as HTMLButtonElement).disabled, null, { timeout: 120_000 });
   const verdict = await page.textContent("#results .verdict");
-  const facts = (await page.textContent("#results .facts")) + " " + ((await page.textContent("#results .card p")) ?? "");
+  const errorLine = await page.$("#results .card p");
+  const facts = (await page.textContent("#results .facts")) + " " + ((errorLine && (await errorLine.textContent())) ?? "");
   const ok = verdict?.startsWith(expect);
   if (!ok) failed++;
   console.log(`${ok ? "ok  " : "FAIL"} ${target}\n     verdict: ${verdict}\n     ${facts?.trim()}\n     ${((Date.now() - t0) / 1000).toFixed(1)} s in the browser`);
