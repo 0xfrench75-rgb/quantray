@@ -1,6 +1,6 @@
 {
   "name": "quantray",
-  "version": "0.2.0",
+  "version": "1.0.0",
   "description": "Check a GGUF or Ollama model's chat template for hidden agent hijacks before you download it. Reads only the header with HTTP Range requests and renders the template in a sandbox across agent states.",
   "license": "MIT",
   "type": "module",

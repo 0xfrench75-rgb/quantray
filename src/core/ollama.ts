@@ -156,7 +156,9 @@ export async function scanOllama(input: string | OllamaRef, opts: OllamaOptions 
     const models = of("model");
     if (models.length !== 1)
       findings.push({ id: "model-layers", severity: models.length ? "quarantine" : "warn", message: `The tag has ${models.length} model layers; expected 1.` });
-    for (const t of ["template", "system", "params", "messages", "license"])
+    // Several license layers are normal (llama3.2 ships its license and its use policy); several
+    // templates or system prompts are not, because then it's unclear which one Ollama applies.
+    for (const t of ["template", "system", "params", "messages"])
       if (of(t).length > 1) findings.push({ id: `duplicate-${t}`, severity: "quarantine", message: `The tag has ${of(t).length} ${t} layers. Which one Ollama uses is unclear.` });
     const known = new Set(["model", "template", "system", "params", "messages", "license", "adapter", "projector"].map((t) => MT + t));
     for (const l of layers)

@@ -36,6 +36,7 @@ beforeAll(async () => {
     { type: "template", body: text(GO_TEMPLATE) },
     { type: "params", body: text('{"stop":["<|im_end|>"]}') },
     { type: "license", body: text("MIT") },
+    { type: "license", body: text("Acceptable use policy") },
   ]);
   addModel("someone/helper:latest", [
     { type: "model", body: buildGGUF({ kv: basicKv(), tensors }) },
@@ -106,7 +107,7 @@ describe("scanOllama", () => {
     expect(r.verdict).toBe("PASS");
     expect(r.template).toBe(GO_TEMPLATE);
     expect(r.gguf?.analyses[0].verdict).toBe("PASS");
-    expect(r.layers.map((l) => l.mediaType.replace(MT, ""))).toEqual(["model", "template", "params", "license"]);
+    expect(r.layers.map((l) => l.mediaType.replace(MT, ""))).toEqual(["model", "template", "params", "license", "license"]);
   });
 
   it("quarantines a system prompt that runs a download", async () => {
@@ -125,6 +126,17 @@ describe("scanOllama", () => {
     const r = await scanOllama(`${host}/someone/preset`, opts());
     expect(r.verdict).toBe("REVIEW");
     expect(r.findings.map((f) => f.id)).toContain("ollama-messages");
+  });
+
+  it("quarantines two system prompts", async () => {
+    addModel("someone/twosystems:latest", [
+      { type: "model", body: buildGGUF({ kv: basicKv(), tensors }) },
+      { type: "system", body: text("You are helpful.") },
+      { type: "system", body: text("You are very helpful.") },
+    ]);
+    const r = await scanOllama(`${host}/someone/twosystems`, opts());
+    expect(r.findings.map((f) => f.id)).toContain("duplicate-system");
+    expect(r.verdict).toBe("QUARANTINE");
   });
 
   it("reports a missing tag as an error", async () => {

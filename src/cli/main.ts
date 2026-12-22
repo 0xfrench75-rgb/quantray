@@ -9,7 +9,7 @@ import { NodeRenderer } from "../render/node.js";
 import type { Renderer } from "../render/types.js";
 import { COLOR, PLAIN, renderAnalysis, renderFile, renderOllama, renderXray, size, verdictText, safe } from "./format.js";
 
-export const VERSION = "0.2.0";
+export const VERSION = "1.0.0";
 const STATE_IDS = ["all", "plain", "system", "empty-system", "developer", "multi-turn", "tools", "tools-other-first", "tool-result"];
 
 const HELP = `quantray ${VERSION}: check a GGUF or Ollama model's chat template before you download it
