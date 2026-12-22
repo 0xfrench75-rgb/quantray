@@ -2,7 +2,7 @@
  * Turns what the user typed into files to scan: a local path, a Hugging Face file URL,
  * a Hugging Face repo (every .gguf in it), or any other https URL that answers Range requests.
  */
-import { FileSource, HttpRangeSource, type ByteSource } from "./source.js";
+import { HttpRangeSource, type ByteSource } from "./source.js";
 
 export interface Target {
   /** What to show the user. */
@@ -62,19 +62,18 @@ async function listRepoGGUF(repo: string, rev: string, opts: TargetOptions): Pro
   return files;
 }
 
-export async function resolveTargets(input: string, opts: TargetOptions = {}): Promise<Target[]> {
-  const endpoint = opts.hfEndpoint ?? "https://huggingface.co";
-  const fs = await import("node:fs");
+/**
+ * Resolve a URL or Hugging Face repo id. Local paths are handled by the CLI (src/node/targets.ts)
+ * so this file stays free of Node imports and runs in a browser.
+ */
+export async function resolveRemoteTargets(input: string, opts: TargetOptions = {}): Promise<Target[]> {
   if (!/^https?:\/\//i.test(input)) {
-    if (fs.existsSync(input)) {
-      const out: Target[] = [{ display: input, location: input, kind: "file" }];
-      for (const sib of siblingShards(input)) if (fs.existsSync(sib)) out.push({ display: sib, location: sib, kind: "file" });
-      return out;
-    }
     // owner/repo or owner/repo:path/to/file.gguf
-    const [repo, file] = input.split(":", 2);
+    const i = input.indexOf(":");
+    const repo = i < 0 ? input : input.slice(0, i);
+    const file = i < 0 ? undefined : input.slice(i + 1);
     if (!REPO_RE.test(repo)) throw new Error(`"${input}" is not a file, a URL or a Hugging Face repo id`);
-    return repoTargets(repo, "main", file, opts);
+    return repoTargets(repo, "main", file || undefined, opts);
   }
   const url = new URL(input);
   if (HF_HOSTS.has(url.hostname)) {
@@ -90,13 +89,11 @@ export async function resolveTargets(input: string, opts: TargetOptions = {}): P
     }
   }
   const out: Target[] = [{ display: input, location: input, kind: "url" }];
-  const name = url.pathname;
-  for (const sib of siblingShards(name)) {
+  for (const sib of siblingShards(url.pathname)) {
     const u = new URL(input);
     u.pathname = sib;
     out.push({ display: u.toString(), location: u.toString(), kind: "url" });
   }
-  void endpoint;
   return out;
 }
 
@@ -111,8 +108,7 @@ async function repoTargets(repo: string, rev: string, file: string | undefined, 
   return files.map((f) => ({ display: `${repo}/${f.path}`, location: hfFileUrl(endpoint, repo, rev, f.path), kind: "url" as const, listedSize: f.size }));
 }
 
-export function openTarget(t: Target, opts: TargetOptions & { budget?: number } = {}): ByteSource {
-  if (t.kind === "file") return new FileSource(t.location, opts.budget);
+export function openRemoteTarget(t: Target, opts: TargetOptions & { budget?: number } = {}): ByteSource {
   const host = new URL(t.location).hostname;
   // Only send a Hugging Face token to Hugging Face itself. fetch drops it on cross-origin redirects.
   const headers = opts.hfToken && (HF_HOSTS.has(host) || host.endsWith(".huggingface.co")) ? { Authorization: `Bearer ${opts.hfToken}` } : undefined;

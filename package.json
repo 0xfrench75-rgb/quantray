@@ -1,11 +1,12 @@
 {
   "name": "quantray",
-  "version": "0.1.0",
-  "description": "X-ray a GGUF model's header before you download it: chat template, metadata and hidden trailing bytes, read with HTTP Range requests.",
+  "version": "0.2.0",
+  "description": "Check a GGUF or Ollama model's chat template for hidden agent hijacks before you download it. Reads only the header with HTTP Range requests and renders the template in a sandbox across agent states.",
   "license": "MIT",
   "type": "module",
   "bin": {
-    "quantray": "dist/cli/index.js"
+    "quantray": "dist/cli/index.js",
+    "ollama-safe": "dist/cli/ollama-safe-bin.js"
   },
   "main": "dist/core/index.js",
   "types": "dist/core/index.d.ts",
@@ -18,10 +19,11 @@
     "node": ">=20"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && node scripts/copy-assets.mjs",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "prepare": "npm run build"
+    "prepare": "npm run build",
+    "known": "node scripts/build-known.mjs"
   },
   "keywords": [
     "gguf",
@@ -41,5 +43,18 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/0xfrench75-rgb/quantray.git"
+  },
+  "dependencies": {
+    "@huggingface/jinja": "0.5.13"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/core/index.d.ts",
+      "default": "./dist/core/index.js"
+    },
+    "./node": {
+      "types": "./dist/node/index.d.ts",
+      "default": "./dist/node/index.js"
+    }
   }
 }

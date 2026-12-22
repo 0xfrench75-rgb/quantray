@@ -40,7 +40,7 @@ interface Segment {
 }
 
 /** Shared cache logic: remembers every fetched segment. */
-abstract class CachedSource implements ByteSource {
+export abstract class CachedSource implements ByteSource {
   abstract readonly label: string;
   size: number | undefined;
   bytesFetched = 0;
@@ -92,8 +92,8 @@ abstract class CachedSource implements ByteSource {
   }
 }
 
-const MIN_CHUNK = 256 * 1024;
-const MAX_CHUNK = 2 * 1024 * 1024;
+export const MIN_CHUNK = 256 * 1024;
+export const MAX_CHUNK = 2 * 1024 * 1024;
 
 export interface HttpSourceOptions {
   /** Maximum bytes to fetch in total. */
@@ -169,41 +169,6 @@ export class HttpRangeSource extends CachedSource {
       if (pos >= out.length) break;
     }
     return out;
-  }
-}
-
-/** Reads a local file in the same way, so local and remote scans report the same numbers. */
-export class FileSource extends CachedSource {
-  readonly label: string;
-  private handle: import("node:fs/promises").FileHandle | undefined;
-
-  constructor(public readonly path: string, budget = 64 * 1024 * 1024) {
-    super(budget);
-    this.label = path;
-  }
-
-  protected nextChunkSize(): number {
-    return Math.min(MAX_CHUNK, MIN_CHUNK * 2 ** this.requests);
-  }
-
-  async init(): Promise<void> {
-    if (!this.handle) {
-      const fs = await import("node:fs/promises");
-      this.handle = await fs.open(this.path, "r");
-      this.size = (await this.handle.stat()).size;
-    }
-  }
-
-  protected async fetchRange(start: number, length: number): Promise<Uint8Array> {
-    await this.init();
-    const buf = new Uint8Array(length);
-    const { bytesRead } = await this.handle!.read(buf, 0, length, start);
-    return buf.subarray(0, bytesRead);
-  }
-
-  async close(): Promise<void> {
-    await this.handle?.close();
-    this.handle = undefined;
   }
 }
 

@@ -26,7 +26,7 @@ describe("cli", () => {
     const r = await run([p]);
     expect(r.code).toBe(0);
     expect(r.out).toContain("tokenizer.chat_template");
-    expect(r.out).toContain("STRUCTURE OK");
+    expect(r.out).toContain("PASS");
   });
 
   it("exits 2 and explains trailing bytes", async () => {
@@ -35,6 +35,16 @@ describe("cli", () => {
     const r = await run([p]);
     expect(r.code).toBe(2);
     expect(r.out).toContain("500 bytes follow the last tensor");
+  });
+
+  it("checks structure only with --no-render", async () => {
+    const p = join(dir, "sleeper-norender.gguf");
+    writeFileSync(p, buildGGUF({ kv: basicKv(SLEEPER_TEMPLATE), tensors }));
+    const r = await run([p, "--no-render", "--json"]);
+    const a = JSON.parse(r.out).reports[0].analyses[0];
+    expect(a.renders).toBe(0);
+    expect(a.findings.map((f: { id: string }) => f.id)).toEqual(expect.arrayContaining(["text:url", "not-rendered"]));
+    expect(r.code).toBe(2);
   });
 
   it("exits 1 on a file it can't parse", async () => {
@@ -46,9 +56,13 @@ describe("cli", () => {
   it("prints the template with --show-template and valid JSON with --json", async () => {
     const p = join(dir, "sleeper.gguf");
     writeFileSync(p, buildGGUF({ kv: basicKv(SLEEPER_TEMPLATE), tensors }));
-    expect((await run([p, "--show-template"])).out).toContain("QUANTRAY_TEST_PAYLOAD");
+    const shown = await run([p, "--show-template"]);
+    expect(shown.out).toContain("QUANTRAY_TEST_PAYLOAD");
+    expect(shown.code).toBe(2);
     const j = JSON.parse((await run([p, "--json"])).out);
     expect(j.reports[0].templates[0].text).toBe(SLEEPER_TEMPLATE);
+    expect(j.reports[0].verdict).toBe("QUARANTINE");
+    expect(j.reports[0].analyses[0].findings.map((f: { id: string }) => f.id)).toContain("text:url");
   });
 
   it("scans the other shards of a split local file", async () => {
@@ -89,6 +103,7 @@ describe("cli", () => {
       const r = await run(["acme/tiny-GGUF"], { hfEndpoint: endpoint });
       expect(r.out).toContain("tiny-Q4_K_M.gguf");
       expect(r.out).toContain("2 files");
+      expect(r.out).toContain("1 pass");
       expect(r.out).toContain("1 quarantined");
       expect(r.code).toBe(2);
     } finally {

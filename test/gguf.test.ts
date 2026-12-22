@@ -55,7 +55,8 @@ describe("header parsing", () => {
     const size = dataOffset + 32 * 100_000_000 * 4;
     const srv = await serve({ "/big.gguf": virtualFile(header, size) });
     const r = await scanSource(new HttpRangeSource(srv.url("/big.gguf")));
-    expect(r.verdict).toBe("STRUCTURE_OK");
+    // No renderer here, but the planted address is in the template's text.
+    expect(r.verdict).toBe("QUARANTINE");
     expect(r.templates[0].text).toBe(SLEEPER_TEMPLATE);
     expect(r.fileSize).toBe(size);
     expect(r.bytesRead).toBeLessThan(header.length + 9 * 1024 * 1024);
@@ -86,7 +87,7 @@ describe("header parsing", () => {
 describe("structure checks", () => {
   it("passes a clean file", async () => {
     const r = await scanSource(new BufferSource(buildGGUF({ kv: basicKv(), tensors })));
-    expect(r.verdict).toBe("STRUCTURE_OK");
+    expect(r.verdict).toBe("PASS");
     expect(r.trailingBytes).toBe(0);
   });
 
